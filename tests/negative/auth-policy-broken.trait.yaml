@@ -1,0 +1,54 @@
+# KNOWN-BAD trait, used only by the negative test.
+# It is identical to auth-policy EXCEPT extraTuples is declared OPTIONAL (?:)
+# and then referenced directly by len(). CUE forbids referencing an optional
+# field, so this MUST fail offline rendering. If it ever passes, the harness
+# itself is broken. (No Helm vars here on purpose; this file is read directly.)
+apiVersion: core.oam.dev/v1beta1
+kind: TraitDefinition
+metadata:
+  name: auth-policy-broken
+spec:
+  appliesToWorkloads:
+    - deployments.apps
+  schematic:
+    cue:
+      template: |
+        outputs: "authz-plugin": {
+          apiVersion: "extensions.istio.io/v1alpha1"
+          kind:       "WasmPlugin"
+          metadata: {
+            name:      context.name + "-authz"
+            namespace: context.namespace
+          }
+          spec: {
+            selector: matchLabels: "app.oam.dev/name": context.name
+            phase: "AUTHZ"
+            pluginConfig: {
+              store_name: parameter.pluginConfig.storeName
+              relation:   parameter.pluginConfig.relation
+              // BUG: extraTuples is optional (?:) below, but referenced here.
+              if len(parameter.pluginConfig.extraTuples) > 0 {
+                extra_tuples: [for t in parameter.pluginConfig.extraTuples {
+                  user:     t.user
+                  relation: t.relation
+                  object:   t.object
+                }]
+              }
+            }
+          }
+        }
+
+        parameter: {
+          pluginConfig: {
+            storeName: string
+            relation:  string
+            // BUG: optional field with no default, referenced above
+            extraTuples?: [...#tuple]
+          }
+        }
+
+        #tuple: {
+          user:     string
+          relation: string
+          object:   string
+        }

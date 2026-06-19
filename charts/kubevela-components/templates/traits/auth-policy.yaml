@@ -1,0 +1,105 @@
+apiVersion: core.oam.dev/v1beta1
+kind: TraitDefinition
+metadata:
+  name: auth-policy
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    definition.oam.dev/description: "Attaches an authz WASM plugin and a deny-by-default AuthorizationPolicy to the workload."
+spec:
+  version: {{ .Chart.Version }}
+  appliesToWorkloads:
+    - deployments.apps
+    - statefulsets.apps
+  schematic:
+    cue:
+      template: |
+        outputs: "authz-plugin": {
+          apiVersion: "extensions.istio.io/v1alpha1"
+          kind:       "WasmPlugin"
+          metadata: {
+            name:      context.name + "-authz"
+            namespace: context.namespace
+          }
+          spec: {
+            selector: matchLabels: "app.oam.dev/name": context.name
+            url:   parameter.wasmUrl
+            phase: "AUTHZ"
+            pluginConfig: {
+              store_name:  parameter.pluginConfig.storeName
+              relation:    parameter.pluginConfig.relation
+              object_type: parameter.pluginConfig.objectType
+              object_id:   parameter.pluginConfig.objectId
+              dry_run:     parameter.pluginConfig.dryRun
+
+              // optional SCALAR done right: guard existence with != _|_
+              if parameter.pluginConfig.modelId != _|_ {
+                model_id: parameter.pluginConfig.modelId
+              }
+
+              // optional LIST done right: concrete [] default, so len() is always safe
+              if len(parameter.pluginConfig.extraTuples) > 0 {
+                extra_tuples: [for t in parameter.pluginConfig.extraTuples {
+                  user:     t.user
+                  relation: t.relation
+                  object:   t.object
+                }]
+              }
+
+              if len(parameter.bypass) > 0 {
+                bypass: [for b in parameter.bypass {
+                  uri:        b.uri
+                  match_type: b.matchType
+                }]
+              }
+            }
+          }
+        }
+
+        outputs: "authz-policy": {
+          apiVersion: "security.istio.io/v1"
+          kind:       "AuthorizationPolicy"
+          metadata: {
+            name:      context.name + "-require-jwt"
+            namespace: context.namespace
+          }
+          spec: {
+            selector: matchLabels: "app.oam.dev/name": context.name
+            action: "DENY"
+            rules: [{
+              from: [{
+                source: notRequestPrincipals: ["*"]
+              }]
+            }]
+          }
+        }
+
+        parameter: {
+          // +usage=OCI image of the authz WASM plugin (defaults to the platform registry)
+          wasmUrl: *"oci://{{ .Values.global.registry }}/authz-wasm:{{ .Chart.Version }}" | string
+
+          // +usage=URI prefixes that skip enforcement
+          bypass: *[] | [...#bypassRule]
+
+          // +usage=Plugin configuration
+          pluginConfig: {
+            storeName:  string
+            relation:   string
+            objectType: string
+            objectId:   string
+            modelId?:   string
+            // optional list, correct pattern: default [] makes len() guards safe
+            extraTuples: *[] | [...#tuple]
+            dryRun: *false | bool
+          }
+        }
+
+        #bypassRule: {
+          matchType: "exact" | "prefix"
+          uri:       string
+        }
+
+        #tuple: {
+          user:     string
+          relation: string
+          object:   string
+        }

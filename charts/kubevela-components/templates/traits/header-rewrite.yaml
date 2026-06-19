@@ -1,0 +1,44 @@
+apiVersion: core.oam.dev/v1beta1
+kind: TraitDefinition
+metadata:
+  name: header-rewrite
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    definition.oam.dev/description: "Emits a ConfigMap of response headers for the workload."
+spec:
+  version: {{ .Chart.Version }}
+  appliesToWorkloads:
+    - deployments.apps
+  schematic:
+    cue:
+      template: |
+        outputs: "header-config": {
+          apiVersion: "v1"
+          kind:       "ConfigMap"
+          metadata: {
+            name:      context.name + "-" + parameter.suffix
+            namespace: context.namespace
+          }
+          data: {
+            "x-added-by": parameter.addedBy
+            for h in parameter.headers {
+              "\(h.name)": h.value
+            }
+          }
+        }
+
+        parameter: {
+          // +usage=Suffix for the generated ConfigMap name
+          suffix: *"headers" | string
+
+          // +usage=Marker header value (defaults to the mesh version from chart values)
+          addedBy: *"mesh-{{ .Values.global.meshVersion }}" | string
+
+          // +usage=Extra headers to inject (optional list, correct [] default)
+          headers: *[] | [...#header]
+        }
+
+        #header: {
+          name:  string
+          value: string
+        }

@@ -1,0 +1,5 @@
+# Values used only for rendering the chart during trait checks.
+global:
+  ingressDomain: test.example.com
+  registry: registry.test.example
+  meshVersion: "1.21"

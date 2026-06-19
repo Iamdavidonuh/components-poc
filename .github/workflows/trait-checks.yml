@@ -1,0 +1,24 @@
+name: trait-checks
+
+# Validates the CUE templating inside every TraitDefinition renders offline,
+# before anything reaches a cluster. No cluster, no custom components needed.
+on:
+  pull_request:
+    paths:
+      - "charts/kubevela-components/templates/traits/**"
+      - "tests/**"
+      - "scripts/check-traits.sh"
+      - ".github/workflows/trait-checks.yml"
+  push:
+    branches: [main]
+
+jobs:
+  validate-traits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Docker is preinstalled on ubuntu runners; the script pulls pinned
+      # helm + vela images itself, so there is nothing else to set up.
+      - name: Validate trait CUE renders offline
+        run: bash scripts/check-traits.sh

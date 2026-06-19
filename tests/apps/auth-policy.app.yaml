@@ -1,0 +1,22 @@
+# Fixture: attaches auth-policy to the stub workload.
+# Sets ONLY the required params and deliberately OMITS every optional field
+# (modelId, extraTuples, bypass). This "minimal" row is the one that catches
+# optional-field-reference bugs, the class that took down the real trait.
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: test-auth-policy
+spec:
+  components:
+    - name: app
+      type: stub
+      properties:
+        image: nginx
+      traits:
+        - type: auth-policy
+          properties:
+            pluginConfig:
+              storeName: demo-store
+              relation: can_access
+              objectType: tenant
+              objectId: abc-123

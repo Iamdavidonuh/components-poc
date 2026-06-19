@@ -1,0 +1,15 @@
+# Fixture: attaches header-rewrite to the stub workload using all defaults
+# (headers omitted, suffix/addedBy defaulted).
+apiVersion: core.oam.dev/v1beta1
+kind: Application
+metadata:
+  name: test-header-rewrite
+spec:
+  components:
+    - name: app
+      type: stub
+      properties:
+        image: nginx
+      traits:
+        - type: header-rewrite
+          properties: {}

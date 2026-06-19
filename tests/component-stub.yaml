@@ -1,0 +1,24 @@
+apiVersion: core.oam.dev/v1beta1
+kind: ComponentDefinition
+metadata:
+  name: stub
+  annotations:
+    definition.oam.dev/description: "Throwaway Deployment workload used only so traits have something to attach to during offline tests. Stands in for any real (even custom) component, so tests never need the real one installed."
+spec:
+  workload:
+    definition:
+      apiVersion: apps/v1
+      kind: Deployment
+  schematic:
+    cue:
+      template: |
+        parameter: { image: *"nginx" | string }
+        output: {
+          apiVersion: "apps/v1"
+          kind:       "Deployment"
+          metadata: name: context.name
+          spec: template: spec: containers: [{
+            name:  context.name
+            image: parameter.image
+          }]
+        }

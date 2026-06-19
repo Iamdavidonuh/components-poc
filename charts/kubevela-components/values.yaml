@@ -1,0 +1,5 @@
+# Default chart values. Overridden in CI by tests/values.test.yaml.
+global:
+  ingressDomain: example.com
+  registry: registry.example.com
+  meshVersion: "1.20"
